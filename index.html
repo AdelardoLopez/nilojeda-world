@@ -92,6 +92,22 @@
     font-family:Archivo,"Helvetica Neue",Arial,sans-serif;font-size:11px;letter-spacing:.18em;font-weight:800;color:#fff;background:var(--ink);border:0;padding:12px 18px;border-radius:999px;cursor:pointer}
   body.focused #back{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
 
+  /* tour */
+  #tourBtn{position:fixed;left:50%;bottom:66px;transform:translateX(-50%);z-index:12;display:flex;align-items:center;gap:10px;
+    font-family:Archivo,"Helvetica Neue",Arial,sans-serif;font-weight:900;font-size:12px;letter-spacing:.2em;color:#fff;background:var(--ink);border:0;
+    padding:14px 22px;border-radius:999px;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.18);transition:transform .2s,opacity .4s}
+  #tourBtn:hover{transform:translateX(-50%) translateY(-2px)}
+  #tourBtn .tdot{width:0;height:0;border-left:9px solid var(--red);border-top:6px solid transparent;border-bottom:6px solid transparent}
+  body.focused #tourBtn,body.touring #tourBtn{opacity:0;pointer-events:none}
+  #tourBar{position:fixed;left:50%;top:26px;transform:translate(-50%,-30px);z-index:16;opacity:0;pointer-events:none;transition:.4s;
+    width:min(420px,86vw);height:42px;border-radius:999px;background:var(--ink);color:#fff;overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 18px;
+    font-family:Archivo,"Helvetica Neue",Arial,sans-serif;font-weight:800;font-size:11px;letter-spacing:.18em}
+  body.touring #tourBar{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+  body.touring #back{opacity:0;pointer-events:none}
+  #tourBar .tb-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(225,10,28,.85);z-index:0}
+  #tourBar span,#tourBar button{position:relative;z-index:1}
+  #tbStop{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;padding:8px 12px;font:inherit;letter-spacing:.08em;cursor:pointer}
+  #hint{bottom:122px}
   /* panel */
   #panel{position:fixed;top:0;right:0;bottom:0;width:min(470px,100%);z-index:20;transform:translateX(105%);transition:transform .7s cubic-bezier(.2,.9,.2,1),background .4s;
     background:var(--p-bg);color:var(--p-ink);display:flex;flex-direction:column;box-shadow:-20px 0 60px rgba(0,0,0,.12)}
@@ -158,7 +174,9 @@
     .lg{background:#fff;border:1px solid var(--line);flex:none;padding:6px 12px 6px 6px;font-size:11px}
     .lg small{display:none}
     .lg:hover,.lg.on{transform:none}
-    #hint{bottom:112px;font-size:10px}
+    #hint{bottom:166px;font-size:10px}
+    #tourBtn{bottom:104px;padding:12px 18px;font-size:11px}
+    #tourBar{top:auto;bottom:calc(60vh + 14px)}
     #sign{bottom:auto;top:66px;left:16px;right:auto;font-size:10px;padding:5px 9px}
     .lbl{font-size:10px;padding:5px 8px}
     .lbl.serif{font-size:12px}
@@ -202,6 +220,8 @@
 <div id="tip"></div>
 <div id="hint"><div class="ring"></div><span>Arrastra para girar · Toca un continente</span></div>
 <button id="back">← VOLVER AL MUNDO</button>
+<button id="tourBtn" aria-label="Ver el tour"><span class="tdot"></span>VER TOUR</button>
+<div id="tourBar"><div class="tb-fill" id="tbFill"></div><span id="tbLabel">TOUR</span><button id="tbStop">Parar ✕</button></div>
 
 <aside id="panel" aria-hidden="true">
   <button id="close" aria-label="Cerrar">×</button>
@@ -585,6 +605,7 @@ function renderPanel(w){
     <div class="p-sec">${w.id==='colabs'?'DESTACADOS':w.id==='next'?'EN CAMINO':'PROYECTOS'}</div>
     ${items}${links}`;
   $('#pbody').scrollTop=0;
+  $('#pbody').querySelectorAll('a[href]').forEach(a=>a.addEventListener('click',()=>track('clic-'+w.id+'-'+(a.textContent||'').trim().slice(0,30))));
   $('#pbody').querySelectorAll('.thumbs img').forEach(t=>t.addEventListener('click',e=>{
     e.preventDefault(); e.stopPropagation();
     const main=$('#pbody').querySelector(`img[data-main="${t.dataset.for}"]`); if(main) main.src=t.src;
@@ -602,7 +623,7 @@ function regionAtScreen(cx,cy){
   const hit=raycaster.intersectObject(planet,false)[0]; if(!hit||!hit.uv) return -1;
   const i=Math.min(MW-1,Math.floor(hit.uv.x*MW)), j=Math.min(MH-1,Math.floor((1-hit.uv.y)*MH)); return regionMap[j*MW+i];
 }
-canvas.addEventListener('pointerdown',e=>{ dragging=true; moved=0; lastX=e.clientX; lastY=e.clientY; canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging'); state.auto=false; lastInteract=performance.now(); });
+canvas.addEventListener('pointerdown',e=>{ if(touring) stopTour(false); dragging=true; moved=0; lastX=e.clientX; lastY=e.clientY; canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging'); state.auto=false; lastInteract=performance.now(); });
 canvas.addEventListener('pointermove',e=>{
   if(dragging){
     const dx=e.clientX-lastX, dy=e.clientY-lastY; moved+=Math.abs(dx)+Math.abs(dy); lastX=e.clientX; lastY=e.clientY;
@@ -623,13 +644,14 @@ function setHover(r,x,y){
 }
 function targetRotFor(w){ const p=w.vec; return {x:Math.atan2(p.y,Math.hypot(p.x,p.z)), y:Math.atan2(-p.x,p.z)}; }
 function nearestAngle(cur,t){ const TAU=Math.PI*2; let d=((t-cur)%TAU+TAU)%TAU; if(d>Math.PI) d-=TAU; return cur+d; }
-function focusRegion(i){
-  const w=WORLD[i]; state.focused=i; state.auto=false;
+function focusRegion(i,fromTour){
+  if(!fromTour && touring) stopTour(false);
+  const w=WORLD[i]; state.focused=i; state.auto=false; track('continente-'+w.id);
   const t=targetRotFor(w); const TILT=.78; state.tRotX=t.x-TILT; state.tRotY=nearestAngle(state.tRotY,t.y);
   state.tCamZ=isMobile?4.9:3.45; state.tCamX=isMobile?0:.78; state.tCamY=(isMobile?-.58:0)+Math.sin(TILT)*.98;
   renderPanel(w); document.body.classList.add('focused'); $('#panel').setAttribute('aria-hidden','false');
   WORLD.forEach((x,k)=>x.legendEl.classList.toggle('on',k===i)); $('#hint').style.opacity=0;
-  history.replaceState(null,'','#'+w.id);
+  history.replaceState(null,'',location.search+'#'+w.id);
 }
 function unfocus(){
   state.focused=-1; state.tCamZ=BASE_Z; state.tCamX=0; state.tCamY=0; state.tRotX=.22;
@@ -637,10 +659,43 @@ function unfocus(){
   WORLD.forEach(x=>x.legendEl.classList.remove('on')); lastInteract=performance.now()-4000;
   history.replaceState(null,'',location.pathname+location.search);
 }
-$('#close').addEventListener('click',unfocus); $('#back').addEventListener('click',unfocus);
-addEventListener('keydown',e=>{ if(e.key==='Escape') unfocus(); });
+$('#close').addEventListener('click',()=>{ if(touring) stopTour(false); else unfocus(); }); $('#back').addEventListener('click',unfocus);
+addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(touring) stopTour(false); else unfocus(); } });
 addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
 
+
+/* ---------- analytics (GoatCounter, sin cookies) ----------
+   Pon aquí el código de tu cuenta: https://<CODIGO>.goatcounter.com
+   Enlaces por canal: ?ref=batido · ?ref=toni · ?ref=email · ?ref=yt  (GoatCounter los muestra como origen) */
+const GC_CODE = '';
+if(GC_CODE){ const sc=document.createElement('script'); sc.async=true; sc.src='https://gc.zgo.at/count.js'; sc.dataset.goatcounter=`https://${GC_CODE}.goatcounter.com/count`; document.head.appendChild(sc); }
+function track(name){ try{ if(window.goatcounter && window.goatcounter.count) window.goatcounter.count({path:name,title:name,event:true}); }catch(e){} }
+
+/* ---------- guided tour ---------- */
+const TOUR_ORDER=['batido','milfshakes','roomservice','nilojeda','nilogt','nilxyz','colabs'];
+const TOUR_STEP=5200;
+let touring=false, tourTimer=null, tourIdx=0, tourStart=0;
+function startTour(){
+  if(touring) return; touring=true; tourIdx=0; document.body.classList.add('touring'); track('tour-start'); tourNext();
+}
+function tourNext(){
+  if(!touring) return;
+  if(tourIdx>=TOUR_ORDER.length){ stopTour(true); return; }
+  const i=WORLD.findIndex(w=>w.id===TOUR_ORDER[tourIdx]); focusRegion(i,true);
+  $('#tbLabel').textContent=`TOUR · ${tourIdx+1}/${TOUR_ORDER.length} · ${WORLD[i].name.toUpperCase()}`;
+  tourStart=performance.now();
+  // gently scroll the panel to show the first project card
+  setTimeout(()=>{ if(touring){ const pb=$('#pbody'); const c=pb.querySelector('.card'); if(c) pb.scrollTo({top:c.offsetTop-24,behavior:'smooth'}); } },2300);
+  tourIdx++; clearTimeout(tourTimer); tourTimer=setTimeout(tourNext,TOUR_STEP);
+}
+function stopTour(finished){
+  if(!touring) return; touring=false; clearTimeout(tourTimer); document.body.classList.remove('touring'); $('#tbFill').style.width='0';
+  if(finished) track('tour-complete'); unfocus();
+}
+$('#tourBtn').addEventListener('click',startTour);
+$('#tbStop').addEventListener('click',()=>stopTour(false));
+function tourProgress(){ if(touring){ const done=(tourIdx-1+Math.min(1,(performance.now()-tourStart)/TOUR_STEP))/TOUR_ORDER.length; $('#tbFill').style.width=(done*100)+'%'; } requestAnimationFrame(tourProgress); }
+requestAnimationFrame(tourProgress);
 
 /* ---------- monuments: 3D landmarks on each continent ---------- */
 const monuments=[];
@@ -1047,6 +1102,7 @@ async function build(){
   setTimeout(()=>$('#intro').classList.add('gone'),350);
   setTimeout(()=>{ if(state.focused<0) $('#hint').style.opacity=.9; },1600);
   const hi=WORLD.findIndex(w=>w.id===location.hash.slice(1)); if(hi>=0) setTimeout(()=>focusRegion(hi),900);
+  if(new URLSearchParams(location.search).get('tour')==='1') setTimeout(startTour,1400);
 }
 
 /* ---------- loop ---------- */
