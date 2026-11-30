@@ -190,6 +190,53 @@
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
 </script>
+
+<style id="pro">
+  /* announcement bar on top, like a brand store */
+  #ticker{top:0;bottom:auto;height:34px;z-index:25}
+  #ticker .track{font-size:11px;letter-spacing:.16em;animation-duration:80s}
+  header{top:34px;align-items:center;padding:20px 32px}
+  .brand h1{font-size:clamp(22px,2.4vw,34px)}
+  .brand p{margin-top:10px}
+  .hdr-right{display:flex;align-items:center;gap:14px;pointer-events:auto}
+  .stats{display:flex;gap:18px;font-size:12px;color:var(--muted);max-width:none;flex-wrap:nowrap}
+  .stats span{white-space:nowrap}
+  .stats b{font-family:"Archivo Black",sans-serif;font-weight:400;color:var(--ink);margin-right:3px}
+  #soundBtn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.8);color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:background .2s,border-color .2s}
+  #soundBtn:hover{border-color:var(--ink)}
+  #soundBtn .on{display:none} body.sound #soundBtn .on{display:inline} body.sound #soundBtn .off{display:none}
+  body.sound #soundBtn{background:var(--ink);color:#fff;border-color:var(--ink)}
+  #tourBtn{position:static;transform:none;padding:13px 20px;box-shadow:none}
+  #tourBtn:hover{transform:translateY(-1px)}
+  body.focused #tourBtn,body.touring #tourBtn{opacity:.35;pointer-events:none}
+  #back{top:112px}
+  #tourBar{top:110px}
+  #panel{top:34px}
+  #legend{top:54%}
+  #hint{bottom:30px}
+  #sign{bottom:22px;right:28px;border:0;background:transparent;padding:0}
+  #intro .pct{margin-top:12px;font-size:11px;font-weight:800;letter-spacing:.3em;color:var(--muted)}
+  @media (min-width:821px){
+    .hdr-right{transition:opacity .35s} body.focused .hdr-right{opacity:0;pointer-events:none}
+    #legend{transition:opacity .35s} body.focused #legend{opacity:.35} body.focused #legend:hover{opacity:1}
+  }
+  @media (max-width:1180px){ .stats{display:none} }
+  @media (min-width:821px) and (max-height:760px){ .brand p{display:none} #legend{top:57%;gap:0} .lg{padding:5px 12px 5px 7px} #legend .ttl{margin-bottom:4px} }
+  @media (max-width:820px){
+    #ticker{height:30px} #ticker .track{font-size:10px}
+    header{top:30px;padding:12px 14px}
+    .brand h1{font-size:20px}
+    .hdr-right{gap:8px}
+    #soundBtn{width:38px;height:38px}
+    #tourBtn{padding:11px 14px;font-size:10px;letter-spacing:.14em}
+    #legend{top:auto;bottom:8px}
+    #hint{bottom:62px}
+    #sign{top:96px;bottom:auto;left:16px;right:auto;font-size:10px}
+    #back{top:126px}
+    #panel{top:auto}
+    #tourBar{top:auto;bottom:calc(60vh + 14px)}
+  }
+</style>
 </head>
 <body>
 <div id="shadow"></div>
@@ -200,6 +247,7 @@
   <div class="stars">✱✱✱</div>
   <h2>NIL OJEDA WORLD</h2>
   <div class="load"><i id="loadbar"></i></div>
+  <div class="pct" id="pct">0%</div>
 </div></div>
 
 <header>
@@ -207,11 +255,10 @@
     <h1>Nil Ojeda<span>WORLD</span></h1>
     <p>Todo lo que hago, en un solo mundo. Gira el planeta y entra en cada continente.</p>
   </div>
-  <div class="stats">
-    <div class="chip"><b>+4,8M</b><i>YouTube</i></div>
-    <div class="chip"><b>3M</b><i>Instagram</i></div>
-    <div class="chip"><b>3</b><i>empresas</i></div>
-    <div class="chip"><b>Forbes</b><i>Best Content Creators 2025</i></div>
+  <div class="hdr-right">
+    <div class="stats"><span><b>+4,8M</b> YouTube</span><span><b>3M</b> Instagram</span><span><b>3</b> empresas</span><span><b>Forbes</b> Best Content Creators 2025</span></div>
+    <button id="soundBtn" aria-label="Activar sonido" title="Sonido"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><g class="on"><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></g><g class="off"><path d="m16 9 6 6"/><path d="m22 9-6 6"/></g></svg></button>
+    <button id="tourBtn" aria-label="Ver el tour"><span class="tdot"></span>VER TOUR</button>
   </div>
 </header>
 
@@ -220,7 +267,6 @@
 <div id="tip"></div>
 <div id="hint"><div class="ring"></div><span>Arrastra para girar · Toca un continente</span></div>
 <button id="back">← VOLVER AL MUNDO</button>
-<button id="tourBtn" aria-label="Ver el tour"><span class="tdot"></span>VER TOUR</button>
 <div id="tourBar"><div class="tb-fill" id="tbFill"></div><span id="tbLabel">TOUR</span><button id="tbStop">Parar ✕</button></div>
 
 <aside id="panel" aria-hidden="true">
@@ -369,6 +415,7 @@ const TICKER = ['MILFSHAKES × MEDIAMARKT — THE MILFOS','BATIDO × ÁLEX PALOU
 /* ========================================================= */
 const $ = s => document.querySelector(s);
 const loadbar = $('#loadbar');
+new MutationObserver(()=>{ const p=document.getElementById('pct'); if(p) p.textContent=parseInt(loadbar.style.width||'0')+'%'; }).observe(loadbar,{attributes:true,attributeFilter:['style']});
 const isMobile = matchMedia('(max-width:820px)').matches;
 
 /* ---------- noise ---------- */
@@ -514,7 +561,7 @@ function buildTexture(onStep){
 /* ---------- scene ---------- */
 const canvas=$('#scene');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.5:2)); renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.NoToneMapping;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,200);
@@ -646,7 +693,7 @@ function targetRotFor(w){ const p=w.vec; return {x:Math.atan2(p.y,Math.hypot(p.x
 function nearestAngle(cur,t){ const TAU=Math.PI*2; let d=((t-cur)%TAU+TAU)%TAU; if(d>Math.PI) d-=TAU; return cur+d; }
 function focusRegion(i,fromTour){
   if(!fromTour && touring) stopTour(false);
-  const w=WORLD[i]; state.focused=i; state.auto=false; track('continente-'+w.id);
+  const w=WORLD[i]; state.focused=i; state.auto=false; track('continente-'+w.id); blip(BLIP[w.id]||660); if(dimMat){ dimMat.uniforms.focusDir.value.copy(w.vec).normalize(); dimMat.uniforms.cIn.value=Math.cos(w.r*1.05); dimMat.uniforms.cOut.value=Math.cos(w.r*1.75); }
   const t=targetRotFor(w); const TILT=.78; state.tRotX=t.x-TILT; state.tRotY=nearestAngle(state.tRotY,t.y);
   state.tCamZ=isMobile?4.9:3.45; state.tCamX=isMobile?0:.78; state.tCamY=(isMobile?-.58:0)+Math.sin(TILT)*.98;
   renderPanel(w); document.body.classList.add('focused'); $('#panel').setAttribute('aria-hidden','false');
@@ -654,6 +701,7 @@ function focusRegion(i,fromTour){
   history.replaceState(null,'',location.search+'#'+w.id);
 }
 function unfocus(){
+  if(state.focused>=0) whoosh();
   state.focused=-1; state.tCamZ=BASE_Z; state.tCamX=0; state.tCamY=0; state.tRotX=.22;
   document.body.classList.remove('focused'); $('#panel').setAttribute('aria-hidden','true');
   WORLD.forEach(x=>x.legendEl.classList.remove('on')); lastInteract=performance.now()-4000;
@@ -681,7 +729,7 @@ function startTour(){
 function tourNext(){
   if(!touring) return;
   if(tourIdx>=TOUR_ORDER.length){ stopTour(true); return; }
-  const i=WORLD.findIndex(w=>w.id===TOUR_ORDER[tourIdx]); focusRegion(i,true);
+  const i=WORLD.findIndex(w=>w.id===TOUR_ORDER[tourIdx]); if(tourIdx>0) whoosh(); focusRegion(i,true);
   $('#tbLabel').textContent=`TOUR · ${tourIdx+1}/${TOUR_ORDER.length} · ${WORLD[i].name.toUpperCase()}`;
   tourStart=performance.now();
   // gently scroll the panel to show the first project card
@@ -1083,7 +1131,7 @@ async function build(){
   buildRegionMap(); loadbar.style.width='45%'; await tick();
   const tex=new THREE.CanvasTexture(buildTexture(k=>{ loadbar.style.width=(45+k/WORLD.length*45)+'%'; }));
   tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
-  planet=new THREE.Mesh(new THREE.SphereGeometry(1,160,160),new THREE.MeshPhysicalMaterial({map:tex,roughness:.38,metalness:0,clearcoat:.7,clearcoatRoughness:.18,bumpMap:tex,bumpScale:1.2}));
+  planet=new THREE.Mesh(new THREE.SphereGeometry(1,isMobile?96:160,isMobile?96:160),new THREE.MeshPhysicalMaterial({map:tex,roughness:.38,metalness:0,clearcoat:.4,clearcoatRoughness:.35,bumpMap:tex,bumpScale:1.2}));
   world.add(planet);
   WORLD.forEach(w=>{
     const grp=new THREE.Group(), h=w.fog?.08:.17;
@@ -1096,14 +1144,62 @@ async function build(){
     world.add(grp); beacons.push({halo,orb,id:w.id,grp});
   });
   beacons.filter(b=>b.id!=='next').forEach(b=>b.grp.visible=false);
-  buildBatidoMonument(); buildMilfshakesMonument(); buildRoomServiceMonument();
-  buildNilOjedaMonument(); buildNilOgtMonument(); buildNilXyzMonument(); buildColabsMonument();
+  const capture=(id,fn)=>{ const before=new Set(world.children); fn(); monGroups[id]={items:world.children.filter(c=>!before.has(c)).map(o=>({o,s:o.scale.clone()})),f:0,v:0,t:0}; monGroups[id].items.forEach(it=>it.o.scale.setScalar(.0001)); };
+  capture('batido',buildBatidoMonument); capture('milfshakes',buildMilfshakesMonument); capture('roomservice',buildRoomServiceMonument);
+  capture('nilojeda',buildNilOjedaMonument); capture('nilogt',buildNilOgtMonument); capture('nilxyz',buildNilXyzMonument); capture('colabs',buildColabsMonument);
+  // focus dim overlay (darkens everything except the open continent)
+  dimMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{focusDir:{value:new THREE.Vector3(0,0,1)},strength:{value:0},cIn:{value:.9},cOut:{value:.7}},
+    vertexShader:`varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader:`uniform vec3 focusDir; uniform float strength; uniform float cIn; uniform float cOut; varying vec3 vP;
+      void main(){ float d=dot(normalize(vP),focusDir); float a=strength*(1.-smoothstep(cOut,cIn,d)); gl_FragColor=vec4(.07,.06,.05,a*.62); }`});
+  const dim=new THREE.Mesh(new THREE.SphereGeometry(1.0015,isMobile?64:96,isMobile?64:96),dimMat); dim.renderOrder=2; world.add(dim);
   loadbar.style.width='100%'; await tick();
+  // intro: camera flies in, continents pop up one by one
+  state.camZ=BASE_Z*2.6; state.rotY=-2.2; state.tRotY=0; introT=performance.now()+350;
+  INTRO_ORDER.forEach((id,k)=>setTimeout(()=>{ if(monGroups[id]) monGroups[id].t=1; blip(420+k*70,.05); },1100+k*170));
   setTimeout(()=>$('#intro').classList.add('gone'),350);
   setTimeout(()=>{ if(state.focused<0) $('#hint').style.opacity=.9; },1600);
-  const hi=WORLD.findIndex(w=>w.id===location.hash.slice(1)); if(hi>=0) setTimeout(()=>focusRegion(hi),900);
-  if(new URLSearchParams(location.search).get('tour')==='1') setTimeout(startTour,1400);
+  const hi=WORLD.findIndex(w=>w.id===location.hash.slice(1)); if(hi>=0) setTimeout(()=>focusRegion(hi),2600);
+  if(new URLSearchParams(location.search).get('tour')==='1') setTimeout(startTour,3000);
 }
+
+
+/* ---------- polish: monument pop-in, focus dim, intro, sound ---------- */
+const monGroups={}; let dimMat=null, introT=Infinity;
+const INTRO_ORDER=['milfshakes','batido','roomservice','nilojeda','nilogt','nilxyz','colabs'];
+let AC=null, master=null, soundOn=false;
+function initAudio(){
+  AC=new (window.AudioContext||window.webkitAudioContext)(); master=AC.createGain(); master.gain.value=0; master.connect(AC.destination);
+  const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=780; lp.Q.value=.4; lp.connect(master);
+  const pad=AC.createGain(); pad.gain.value=.035; pad.connect(lp);
+  [110,164.81,220,277.18,329.63].forEach((f,i)=>{ const o=AC.createOscillator(); o.type=i%2?'triangle':'sine'; o.frequency.value=f; o.detune.value=(i-2)*5;
+    const g=AC.createGain(); g.gain.value=.2; const lfo=AC.createOscillator(); lfo.frequency.value=.05+i*.023; const lg=AC.createGain(); lg.gain.value=.16;
+    lfo.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(pad); o.start(); lfo.start(); });
+}
+function setSound(on){
+  soundOn=on; if(on&&!AC) initAudio();
+  if(AC){ AC.resume(); const t=AC.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value,t); master.gain.linearRampToValueAtTime(on?1:0,t+.8); }
+  document.body.classList.toggle('sound',on); $('#soundBtn').setAttribute('aria-label',on?'Silenciar':'Activar sonido');
+  if(on){ blip(660,.12); track('sonido-on'); }
+}
+function blip(freq=660,vol=.14){
+  if(!soundOn||!AC) return; const t=AC.currentTime, o=AC.createOscillator(), g=AC.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(freq,t); o.frequency.exponentialRampToValueAtTime(freq*.55,t+.22);
+  g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+.012); g.gain.exponentialRampToValueAtTime(.0001,t+.32);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t+.35);
+}
+function whoosh(){
+  if(!soundOn||!AC) return; const t=AC.currentTime, n=AC.sampleRate*.5, buf=AC.createBuffer(1,n,AC.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n);
+  const src=AC.createBufferSource(); src.buffer=buf; const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.2;
+  bp.frequency.setValueAtTime(400,t); bp.frequency.exponentialRampToValueAtTime(2400,t+.4); const g=AC.createGain(); g.gain.setValueAtTime(.12,t); g.gain.exponentialRampToValueAtTime(.0001,t+.5);
+  src.connect(bp); bp.connect(g); g.connect(master); src.start(t);
+}
+$('#soundBtn').addEventListener('click',()=>setSound(!soundOn));
+const BLIP={milfshakes:523.25,batido:587.33,roomservice:659.25,nilojeda:698.46,nilogt:783.99,nilxyz:880,colabs:987.77,next:440};
+// adaptive quality: drop pixel ratio if the device struggles
+let perfFrames=0, perfTime=0, perfDone=false;
+function perfCheck(dt){ if(perfDone) return; perfFrames++; perfTime+=dt; if(perfTime>4){ const fps=perfFrames/perfTime; if(fps<38 && renderer.getPixelRatio()>1){ renderer.setPixelRatio(1); } perfDone=true; } }
 
 /* ---------- loop ---------- */
 const tmpV=new THREE.Vector3(), tmpN=new THREE.Vector3(), toCam=new THREE.Vector3();
@@ -1115,7 +1211,13 @@ function frame(now){
   if(!dragging && state.focused<0 && !state.auto){ state.tRotY+=state.velY; state.velY*=.92; }
   const ease=1-Math.pow(.0016,dt);
   state.rotX+=(state.tRotX-state.rotX)*ease; state.rotY+=(state.tRotY-state.rotY)*ease;
-  state.camZ+=(state.tCamZ-state.camZ)*ease*.8; state.camX+=(state.tCamX-state.camX)*ease*.8; state.camY+=(state.tCamY-state.camY)*ease*.8;
+  const introK = now<introT+2600 ? .22 : .8;
+  state.camZ+=(state.tCamZ-state.camZ)*ease*introK; state.camX+=(state.tCamX-state.camX)*ease*.8; state.camY+=(state.tCamY-state.camY)*ease*.8;
+  perfCheck(dt);
+  for(const id in monGroups){ const g=monGroups[id]; const target = g.t*((state.focused<0||WORLD[state.focused].id===id)?1:0);
+    g.v+=(target-g.f)*140*dt; g.v-=g.v*11*dt; g.f+=g.v*dt; const k=Math.max(.0001,g.f);
+    g.items.forEach(it=>it.o.scale.copy(it.s).multiplyScalar(k)); }
+  if(dimMat){ const ts=state.focused>=0?1:0; dimMat.uniforms.strength.value+=(ts-dimMat.uniforms.strength.value)*Math.min(1,dt*4); }
   world.rotation.set(state.rotX,state.rotY,0);
   camera.position.set(state.camX,state.camY,state.camZ); camera.lookAt(state.camX,state.camY,0);
   ringGroup.rotation.y+=dt*.05; moonPivot.rotation.y+=dt*.25;
@@ -1132,7 +1234,7 @@ function frame(now){
     tmpV.project(camera);
     const x=(tmpV.x*.5+.5)*innerWidth, y=(-tmpV.y*.5+.5)*innerHeight, el=w.labelEl;
     const vis=facing>.18 && state.focused<0;
-    el.style.opacity=vis?Math.min(1,(facing-.18)*4):0; el.style.pointerEvents=vis?'auto':'none';
+    el.style.opacity=vis?Math.min(1,(facing-.18)*4)*Math.max(0,Math.min(1,(now-introT-2200)/700)):0; el.style.pointerEvents=vis?'auto':'none';
     el.style.transform=`translate(${x}px,${y}px) translate(-50%,-140%)`;
   });
   moon.getWorldPosition(tmpV); const mVis=tmpV.z>-.2||Math.hypot(tmpV.x,tmpV.y)>1.05; tmpV.project(camera);
